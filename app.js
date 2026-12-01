@@ -645,6 +645,10 @@ function status() {
   return st;
 }
 const EDITABLE = ['empty', 'prep', 'draft', 'returned'];
+// Deleted teachers are kept (marked deleted) so older and published timetables can still show their names,
+// but they are hidden from every list and picker.
+const activeTeachers = () => D.teachers.filter(t => !t.deleted);
+const viewTeachers = c => c.teachers.filter(t => !t.deleted || (c.courses || []).some(co => co.teacher === t.id));
 
 function mut(path, fn) { const v = clone(Store.cache[path]) || {}; fn(v); Store.set(path, v, fn); scheduleRender(); return v; }
 function acct() { const s = S.session || {}; return s.name ? { name: s.name, title: s.title || '' } : (ACCOUNTS[s.email] || { name: s.email || '', title: '' }); }
@@ -784,7 +788,7 @@ function statCard(t, v, s, o) {
 function vstate(k, c) {
   const v = S.ui.view[k] || (S.ui.view[k] = { mode: 'year', key: 1 });
   if (v.mode === 'room' && !c.rooms.find(r => r.id === v.key)) v.key = (c.rooms[0] || {}).id;
-  if (v.mode === 'teacher' && !c.teachers.find(t => t.id === v.key)) v.key = (c.teachers[0] || {}).id;
+  if (v.mode === 'teacher' && !viewTeachers(c).find(t => t.id === v.key)) v.key = (viewTeachers(c)[0] || {}).id;
   return v;
 }
 function viewCtrl(k, c) {
@@ -792,7 +796,7 @@ function viewCtrl(k, c) {
   let chips = '';
   if (v.mode === 'year') chips = [1, 2, 3, 4].map(y => `<button class="${v.key === y ? 'on' : ''}" data-act="vkey" data-k="${k}" data-v="${y}">ปี ${y}</button>`).join('');
   if (v.mode === 'room') chips = c.rooms.map(r => `<button class="${v.key === r.id ? 'on' : ''}" data-act="vkey" data-k="${k}" data-v="${r.id}">${r.id}</button>`).join('');
-  if (v.mode === 'teacher') chips = c.teachers.map(t => `<button class="${v.key === t.id ? 'on' : ''}" data-act="vkey" data-k="${k}" data-v="${t.id}">${esc(t.name)}</button>`).join('');
+  if (v.mode === 'teacher') chips = viewTeachers(c).map(t => `<button class="${v.key === t.id ? 'on' : ''}" data-act="vkey" data-k="${k}" data-v="${t.id}">${esc(t.name)}</button>`).join('');
   return `<div class="row" style="gap:34px;margin-bottom:16px"><div class="seg">${[['year', 'ชั้นปี'], ['room', 'ห้องเรียน'], ['teacher', 'ผู้สอน']].map(([m, l]) => `<button class="${v.mode === m ? 'on' : ''}" data-act="vmode" data-k="${k}" data-v="${m}">${l}</button>`).join('')}</div><div class="seg pill">${chips}</div></div>`;
 }
 
@@ -966,9 +970,14 @@ function roomStatusText(r) {
   return 'พร้อมใช้';
 }
 const roomComplete = r => !!(r.id && r.type && r.cap);
+function teacherCell(id) {
+  const t = D.teachers.find(x => x.id === id);
+  if (!t) return '-';
+  return esc(t.name) + (t.deleted ? ' <span class="badge red">ลบแล้ว</span>' : '');
+}
 const offText = t => (t.off || []).length ? t.off.map(k => L.DAYS_SHORT[+k[0]] + ' ' + (k.slice(1) === 'am' ? 'เช้า' : 'บ่าย')).join(', ') : '-';
 function conditionsView() {
-  const courses = D.courses; const rooms = D.rooms; const teachers = D.teachers;
+  const courses = D.courses; const rooms = D.rooms; const teachers = activeTeachers();
   const cs = courses.filter(c => c.saved).length; const rs = rooms.filter(roomComplete).length;
   const usedT = teachers.filter(t => courses.some(c => c.teacher === t.id));
   const ts = usedT.filter(t => t.saved).length;
@@ -977,13 +986,13 @@ function conditionsView() {
   let body = '';
   if (tab === 'courses') {
     body = courses.length ? `<table class="tbl lined"><thead><tr><th>รายวิชา</th><th>ชั้นปี</th><th>นศ.</th><th>รูปแบบ / ห้อง</th><th>อาจารย์</th><th>สถานะข้อมูล</th></tr></thead><tbody>
-      ${courses.map(c => `<tr class="click" data-act="modal" data-m="course" data-id="${c.id}"><td>${esc(c.code)} ${esc(c.name)}${c.credit ? ' <span class="cr">' + esc(c.credit) + '</span>' : ''}${c.elective ? ' <span class="badge grey">เลือก</span>' : ''}</td><td>${c.year}</td><td>${c.students}</td><td>${c.parts.map(p => p.type === 'บรรยาย' ? 'เลคเชอร์' : p.type === 'คอมพิวเตอร์' ? 'แล็บคอมฯ' : p.type).join(' + ')}${c.parts.some(p => p.room) ? ' <span class="small muted">(' + c.parts.filter(p => p.room).map(p => p.room).join(', ') + ')</span>' : ''}</td><td style="white-space:nowrap">${esc((teachers.find(t => t.id === c.teacher) || {}).name || '-')}</td><td>${c.saved ? (c.parts.some(p => p.room || (p.equip || []).length) || c.note ? 'มีเงื่อนไข' : 'บันทึกแล้ว') : '<span class="bad-c">รอพี่เมกบันทึก</span>'}</td></tr>`).join('')}</tbody></table>
+      ${courses.map(c => `<tr class="click" data-act="modal" data-m="course" data-id="${c.id}"><td>${esc(c.code)} ${esc(c.name)}${c.credit ? ' <span class="cr">' + esc(c.credit) + '</span>' : ''}${c.elective ? ' <span class="badge grey">เลือก</span>' : ''}</td><td>${c.year}</td><td>${c.students}</td><td>${c.parts.map(p => p.type === 'บรรยาย' ? 'เลคเชอร์' : p.type === 'คอมพิวเตอร์' ? 'แล็บคอมฯ' : p.type).join(' + ')}${c.parts.some(p => p.room) ? ' <span class="small muted">(' + c.parts.filter(p => p.room).map(p => p.room).join(', ') + ')</span>' : ''}</td><td style="white-space:nowrap">${teacherCell(c.teacher)}</td><td>${c.saved ? (c.parts.some(p => p.room || (p.equip || []).length) || c.note ? 'มีเงื่อนไข' : 'บันทึกแล้ว') : '<span class="bad-c">รอพี่เมกบันทึก</span>'}</td></tr>`).join('')}</tbody></table>
       <button class="link small" style="margin-top:8px" data-act="modal" data-m="course">+ เพิ่มรายวิชา</button>`
       : `<div style="padding:30px;text-align:center" class="muted">ยังไม่มีรายวิชาในภาคเรียนนี้<br><button class="btn teal" style="margin-top:12px" data-act="modal" data-m="import">${IC.dl} นำเข้าข้อมูลหลักสูตร / รายวิชา</button></div>`;
   } else if (tab === 'rooms') {
     body = `<table class="tbl lined"><thead><tr><th>ห้อง</th><th>ประเภท</th><th>ความจุ</th><th>อุปกรณ์</th><th>สถานะ</th></tr></thead><tbody>${rooms.map(r => `<tr><td>${r.id}</td><td>${L.ROOM_TYPE_LABEL[r.type]}</td><td>${r.cap}</td><td>${esc(roomEquipText(r))}</td><td>${roomStatusText(r)}</td></tr>`).join('')}</tbody></table><p class="small muted">ข้อมูลห้องเรียนดูแลและแก้ไขโดยพี่เมก (เจ้าหน้าที่ดูแลห้องเรียน)</p>`;
   } else {
-    body = `<table class="tbl lined"><thead><tr><th>อาจารย์</th><th>ช่วงที่สอนไม่ได้</th><th>เงื่อนไข</th></tr></thead><tbody>${teachers.map(t => `<tr><td>${esc(t.name)}${t.title ? ' · ' + esc(t.title) : ''}${t.saved ? '' : ' <span class="badge red">ยังไม่บันทึก</span>'}</td><td>${offText(t)}</td><td>${esc((t.conds || []).join(' · ') || '-')}</td></tr>`).join('')}</tbody></table><p class="small muted">พี่เมกเป็นผู้สอบถามอาจารย์และบันทึกเงื่อนไขการสอน</p>`;
+    body = `<table class="tbl lined"><thead><tr><th>อาจารย์</th><th>สอนภาคนี้</th><th>ช่วงที่สอนไม่ได้</th><th>เงื่อนไข</th><th></th></tr></thead><tbody>${teachers.map(t => { const own = courses.filter(c => c.teacher === t.id); return `<tr><td>${esc(t.name)}${t.title ? ' · ' + esc(t.title) : ''}${t.saved ? '' : ' <span class="badge red">ยังไม่บันทึก</span>'}</td><td class="small">${own.length ? esc(own.map(c => c.code).join(', ')) : '<span class="muted">-</span>'}</td><td>${offText(t)}</td><td>${esc((t.conds || []).join(' · ') || '-')}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" style="color:var(--red);border-color:var(--red)" data-act="modal" data-m="delTeacher" data-id="${t.id}" aria-label="ลบ ${esc(t.name)}">${IC.x} ลบ</button></td></tr>`; }).join('')}</tbody></table><p class="small muted">พี่เมกเป็นผู้สอบถามอาจารย์และบันทึกเงื่อนไขการสอน · การลบอาจารย์ทำได้เฉพาะ Admin</p>`;
   }
   const g = D.globals;
   return `<main class="page">
@@ -1207,8 +1216,8 @@ function courseCondForm(F) {
     <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn lg" style="border-radius:22px" data-act="saveCourseCond">บันทึกข้อมูล</button></div>`;
 }
 function mekTeachers() {
-  const ts = D.teachers; const q = (S.ui.mekSearch || '').toLowerCase();
-  if (!S.ui.form || S.ui.form.kind !== 'teacher') { const t = ts.find(x => !x.saved) || ts[0]; if (t) selectTeacherForm(t.id); }
+  const ts = activeTeachers(); const q = (S.ui.mekSearch || '').toLowerCase();
+  if (!S.ui.form || S.ui.form.kind !== 'teacher' || !ts.some(x => x.id === S.ui.form.id)) { S.ui.form = null; const t = ts.find(x => !x.saved) || ts[0]; if (t) selectTeacherForm(t.id); }
   const F = S.ui.form && S.ui.form.kind === 'teacher' ? S.ui.form : null;
   const t = F && ts.find(x => x.id === F.id);
   const meet = D.globals;
@@ -1352,7 +1361,14 @@ const autoNote = n => /^\s*เสีย\s*\d+\s*เครื่อง\s*$/.test(
 /* ---------------- modals ---------------- */
 function openModal(type, id, extra) {
   const m = { type, f: {}, err: '' };
-  const c = D.courses; const tch = D.teachers;
+  const c = D.courses; const tch = activeTeachers();
+  if (type === 'delTeacher') {
+    const t = D.teachers.find(x => x.id === id); if (!t) return;
+    // For each possible replacement, count the conflicts the timetable would have after the hand-over; suggest the fewest.
+    const cand = tch.filter(x => x.id !== id).map(x => ({ id: x.id, n: D.courses.some(co => co.teacher === id) ? reassignConflicts(id, x.id) : 0 }));
+    cand.sort((a, b) => a.n - b.n);
+    m.f = { id, to: (cand[0] || {}).id || '', cand };
+  }
   if (type === 'import') Object.assign(m, { rows: null, file: '' });
   if (type === 'course') { const co = c.find(x => x.id === id); m.f = co ? clone(co) : { id: '', code: 'CMM ', name: '', year: 1, students: 40, teacher: (tch[0] || {}).id, elective: false, parts: [{ kind: 'บรรยาย', type: 'บรรยาย', hours: 3, equip: ['projector'], room: '' }], isNew: true }; }
   if (type === 'global') { const g = D.globals.find(x => x.id === id); m.f = g ? clone(g) : { id: '', title: '', kind: 'meeting', slots: [], years: [], note: '', isNew: true }; }
@@ -1362,6 +1378,10 @@ function openModal(type, id, extra) {
   if (type === 'emailPreview' || type === 'emailSend') { const ids = teachersWithSessions(); m.f = { tid: ids[0], sel: ids.filter(i => (tch.find(t => t.id === i) || {}).email) }; }
   Object.assign(m, extra || {});
   S.ui.modal = m; S.ui.drop = null; scheduleRender();
+}
+function reassignConflicts(from, to) {
+  const courses = D.courses.map(co => co.teacher === from ? Object.assign({}, co, { teacher: to }) : co);
+  return L.analyze(Object.assign(ctx(), { courses }), D.entries).stats.conflicts;
 }
 function closeModal() { S.ui.modal = null; scheduleRender(); }
 function teachersWithSessions() { const ents = (status() === 'published' && D.term.published) ? D.term.published.entries : D.entries.filter(e => e.d != null); const M = L.maps(ctx()); const s = new Set(); ents.forEach(e => { const c = M.C[e.c]; if (c) s.add(c.teacher); }); return D.teachers.filter(t => s.has(t.id)).map(t => t.id); }
@@ -1392,7 +1412,7 @@ function modalView() {
         <div class="grid g2" style="gap:14px"><div class="fld"><label>รหัสวิชา</label><input class="inp sq" data-f="m.code" value="${esc(f.code)}" ${f.isNew ? '' : 'readonly'}></div><div class="fld"><label>ชื่อวิชา</label><input class="inp sq" data-f="m.name" value="${esc(f.name)}"></div>
         <div class="fld"><label>หน่วยกิต (เช่น 3(2-2-6))</label><input class="inp sq" data-f="m.credit" value="${esc(f.credit || '')}" placeholder="3(2-2-6)"></div><div class="fld"><label>&nbsp;</label><span class="small muted">บรรยาย + ปฏิบัติ = ชั่วโมงต่อสัปดาห์ (3 หรือ 4 ชม.)</span></div>
         <div class="fld"><label>ชั้นปี</label><select class="inp sq" data-f="m.year" data-num="1">${[1, 2, 3, 4].map(y => `<option ${f.year == y ? 'selected' : ''} value="${y}">ปี ${y}</option>`).join('')}</select></div><div class="fld"><label>จำนวนนักศึกษา</label><input class="inp sq" type="number" data-f="m.students" value="${f.students}"></div>
-        <div class="fld"><label>อาจารย์ผู้สอน</label><select class="inp sq" data-f="m.teacher">${D.teachers.map(t => `<option value="${t.id}" ${f.teacher === t.id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></div><div class="fld"><label>&nbsp;</label><label class="chk"><input type="checkbox" data-f="m.elective" ${f.elective ? 'checked' : ''}>วิชาเลือก (ชนเวลากับวิชาอื่นของชั้นปีได้)</label></div></div>
+        <div class="fld"><label>อาจารย์ผู้สอน</label><select class="inp sq" data-f="m.teacher">${D.teachers.filter(t => !t.deleted || t.id === f.teacher).map(t => `<option value="${t.id}" ${f.teacher === t.id ? 'selected' : ''}>${esc(t.name)}${t.deleted ? ' (ลบแล้ว · กรุณาเปลี่ยน)' : ''}</option>`).join('')}</select></div><div class="fld"><label>&nbsp;</label><label class="chk"><input type="checkbox" data-f="m.elective" ${f.elective ? 'checked' : ''}>วิชาเลือก (ชนเวลากับวิชาอื่นของชั้นปีได้)</label></div></div>
         <div class="lbl" style="margin-top:14px">คาบเรียนต่อสัปดาห์</div>
         ${f.parts.map((p, i) => `<div class="row" style="margin-bottom:8px"><select class="inp sq" style="width:120px" data-f="m.parts.${i}.kind"><option ${p.kind === 'บรรยาย' ? 'selected' : ''}>บรรยาย</option><option ${p.kind === 'ปฏิบัติ' ? 'selected' : ''}>ปฏิบัติ</option></select><select class="inp sq" style="width:170px" data-f="m.parts.${i}.type">${L.ROOM_TYPES.map(t => `<option value="${t}" ${p.type === t ? 'selected' : ''}>${L.ROOM_TYPE_LABEL[t]}</option>`).join('')}</select><select class="inp sq" style="width:150px" data-f="m.parts.${i}.hours" data-num="1"><option value="3" ${p.hours == 3 ? 'selected' : ''}>3 ชั่วโมง</option><option value="4" ${p.hours == 4 ? 'selected' : ''}>4 ชั่วโมง</option></select>${f.parts.length > 1 ? `<button class="x" data-act="partDel" data-i="${i}" aria-label="ลบคาบ">${IC.x}</button>` : ''}</div>`).join('')}
         ${f.parts.length < 3 ? '<button class="link small" data-act="partAdd">+ เพิ่มคาบ</button>' : ''}
@@ -1481,6 +1501,23 @@ function modalView() {
     }
     case 'confirmDraft':
       size = 'sm'; h = `<h2>ยืนยันตารางทั้งหมด?</h2><p>ทุกคาบผ่านการตรวจ ห้องเรียนพร้อมใช้งาน ระบบจะแจ้งเจ้าหน้าที่จัดตารางให้เผยแพร่ได้</p>${ft('confirmGo', 'ยืนยัน')}`; break;
+    case 'delTeacher': {
+      size = 'sm';
+      const t = D.teachers.find(x => x.id === f.id) || {};
+      const own = D.courses.filter(co => co.teacher === f.id);
+      const others = activeTeachers().filter(x => x.id !== f.id);
+      const locked = own.length && !EDITABLE.includes(status());
+      h = `<h2>ลบ ${esc(t.name)}?</h2>
+        <p>${esc(t.name)} จะถูกนำออกจากรายชื่ออาจารย์ทั้งของ Admin และพี่เมก ตารางที่เผยแพร่ไปแล้วยังแสดงชื่อเดิมตามปกติ</p>
+        ${own.length ? (locked
+          ? `<div class="banner warn" style="margin:12px 0 0"><div class="grow"><b>ยังลบไม่ได้</b><span class="small">อาจารย์ท่านนี้สอน ${own.length} วิชาในภาค ${esc(termLabel())} (${esc(own.map(co => co.code).join(', '))}) และตารางภาคนี้${status() === 'published' ? 'เผยแพร่แล้ว' : 'อยู่ระหว่างตรวจ'} · กด "แก้ไขตารางอีกครั้ง" ในหน้าจัดตารางก่อน แล้วค่อยลบ</span></div></div>`
+          : `<div class="banner warn" style="margin:12px 0 0"><div class="grow"><b>สอน ${own.length} วิชาในภาค ${esc(termLabel())}</b><span class="small">${esc(own.map(co => co.code + ' ' + co.name).join(' · '))}</span></div></div>
+            ${others.length ? `<div class="fld" style="margin-top:14px"><label>ย้ายรายวิชาเหล่านี้ไปให้</label><select class="inp sq" data-f="m.to">${(f.cand || []).map((cd, i) => { const x = others.find(y => y.id === cd.id); return x ? `<option value="${x.id}" ${f.to === x.id ? 'selected' : ''}>${esc(x.name)} · ${cd.n ? 'ตารางจะชน ' + cd.n + ' จุด' : 'ไม่ชน'}${i === 0 ? ' (แนะนำ)' : ''}</option>` : ''; }).join('')}</select></div>
+            <p class="small muted">ระบบจะตรวจตารางใหม่ทันที ถ้าอาจารย์ท่านใหม่สอนชนเวลา จะแสดงใน "รายงานปัญหาที่พบ"</p>` : '<p class="bad-c">ไม่มีอาจารย์ท่านอื่นให้ย้ายรายวิชาไป · เพิ่มอาจารย์ก่อน</p>'}`) : ''}
+        ${errP}
+        <div class="ft"><button class="btn ghost-t" style="min-width:140px;border-radius:10px" data-act="closeModal">ยกเลิก</button>${locked || (own.length && !others.length) ? '' : `<button class="btn red" style="min-width:150px;border-radius:10px" data-act="teacherDelGo">ลบอาจารย์</button>`}</div>`;
+      break;
+    }
     case 'reset':
       size = 'sm'; h = `<h2>รีเซ็ตข้อมูลสาธิต?</h2><p>ข้อมูลทั้งหมด (ห้อง อาจารย์ รายวิชา ตาราง การแจ้งเตือน) จะกลับเป็นค่าเริ่มต้น · ทุกเครื่องที่เปิดอยู่จะเห็นข้อมูลใหม่</p>${ft('resetGo', 'รีเซ็ต')}`; break;
     case 'csv':
@@ -1546,7 +1583,7 @@ async function runAuto() {
   S.ui.modal = null;
   if (S.page !== 'schedule') go('schedule');
   const c = ctx();
-  const steps = ['ดึงเงื่อนไขอาจารย์ ' + c.teachers.length + ' ท่าน และห้องเรียน ' + c.rooms.length + ' ห้อง', 'ล็อกเงื่อนไขส่วนกลาง ' + c.globals.length + ' รายการ', 'จัดวิชาที่มีเงื่อนไขมากก่อน (แล็บ/สตูดิโอ/ห้องที่ระบุ)', 'จัดวิชาบรรยายและวิชาเลือก', 'ตรวจจุดชนห้อง อาจารย์ และชั้นปี'];
+  const steps = ['ดึงเงื่อนไขอาจารย์ ' + activeTeachers().length + ' ท่าน และห้องเรียน ' + c.rooms.length + ' ห้อง', 'ล็อกเงื่อนไขส่วนกลาง ' + c.globals.length + ' รายการ', 'จัดวิชาที่มีเงื่อนไขมากก่อน (แล็บ/สตูดิโอ/ห้องที่ระบุ)', 'จัดวิชาบรรยายและวิชาเลือก', 'ตรวจจุดชนห้อง อาจารย์ และชั้นปี'];
   S.ui.modal = { type: 'auto', step: 0, steps, f: {} }; scheduleRender();
   for (let i = 1; i <= steps.length; i++) { await sleep(420); if (!S.ui.modal || S.ui.modal.type !== 'auto') return; S.ui.modal.step = i; scheduleRender(); }
   pushUndo();
@@ -1576,7 +1613,7 @@ function rowsToCourses(aoa) {
   const col = (...k) => H.findIndex(h => k.some(kk => h.includes(kk)));
   const ci = { code: col('รหัส'), name: col('ชื่อ'), year: col('ชั้นปี', 'ปี'), stu: col('นักศึกษา', 'นศ'), t: col('อาจารย์', 'ผู้สอน'), type: col('รูปแบบ', 'ประเภท'), hrs: col('ชั่วโมง', 'ชม'), cr: col('หน่วยกิต', 'credit'), el: col('เลือก') };
   const newT = []; const out = [];
-  const teachers = D.teachers;
+  const teachers = activeTeachers();
   aoa.slice(hi + 1).forEach(r => {
     const code = String(r[ci.code] || '').trim(); if (!code) return;
     const id = code.replace(/\s+/g, '').toUpperCase();
@@ -1747,10 +1784,11 @@ const ACT = {
     addNotif('mek', 'เริ่มจัดตารางภาค ' + termLabel() + ' โดยใช้ตาราง ' + label + ' เป็นต้นแบบ · ตรวจข้อมูลห้องและเงื่อนไขอาจารย์ให้เป็นปัจจุบัน', 'mek-conditions');
     const A = L.analyze(ctx(), D.entries);
     S.ui.appear = true; S.ui.selIssue = null; go('schedule');
-    toast('คัดลอกตาราง ' + label + ' แล้ว · พบ ' + A.stats.conflicts + ' จุดที่ขัดกับเงื่อนไขล่าสุด');
+    const gone = courses.filter(co => { const tt = D.teachers.find(x => x.id === co.teacher); return !tt || tt.deleted; });
+    toast('คัดลอกตาราง ' + label + ' แล้ว · พบ ' + A.stats.conflicts + ' จุดที่ขัดกับเงื่อนไขล่าสุด' + (gone.length ? ' · มี ' + gone.length + ' วิชาที่อาจารย์ผู้สอนถูกลบแล้ว (' + gone.map(co => co.code).join(', ') + ') กรุณาเปลี่ยนอาจารย์ในแท็บรายวิชา' : ''), gone.length ? 'bad' : '');
   },
   condTab(el) { S.ui.condTab = el.dataset.v; scheduleRender(); },
-  vmode(el) { const v = S.ui.view[el.dataset.k]; v.mode = el.dataset.v; const c = ctx(); v.key = v.mode === 'year' ? 1 : v.mode === 'room' ? (c.rooms[0] || {}).id : (c.teachers[0] || {}).id; if (el.dataset.k === 'chk') S.ui.rkeep = true; scheduleRender(); },
+  vmode(el) { const v = S.ui.view[el.dataset.k]; v.mode = el.dataset.v; const c = ctx(); v.key = v.mode === 'year' ? 1 : v.mode === 'room' ? (c.rooms[0] || {}).id : (viewTeachers(c)[0] || {}).id; if (el.dataset.k === 'chk') S.ui.rkeep = true; scheduleRender(); },
   vkey(el) { const v = S.ui.view[el.dataset.k]; v.key = v.mode === 'year' ? +el.dataset.v : el.dataset.v; if (el.dataset.k === 'chk') S.ui.rkeep = true; scheduleRender(); },
   selEntry(el) { S.ui.sel = el.dataset.eid || null; scheduleRender(); },
   dashEntry(el) { S.ui.sel = el.dataset.eid; const v = S.ui.view.dash; S.ui.view.sch = clone(v); go('schedule'); },
@@ -1865,6 +1903,25 @@ const ACT = {
   // mek: teachers
   pickTeacher(el) { selectTeacherForm(el.dataset.id); scheduleRender(); },
   addTeacher() { const id = 't' + uid(); mut('app/teachers', d => { d.list.push({ id, name: 'อ.ท่านใหม่', title: '', email: '', off: [], conds: [], saved: false }); }); selectTeacherForm(id); scheduleRender(); },
+  teacherDelGo() {
+    const m = S.ui.modal; const id = m.f.id; const to = m.f.to;
+    const t = D.teachers.find(x => x.id === id); if (!t) return closeModal();
+    const own = D.courses.filter(co => co.teacher === id);
+    if (own.length) {
+      if (!EDITABLE.includes(status())) return closeModal();
+      const nt = activeTeachers().find(x => x.id === to && x.id !== id);
+      if (!nt) { m.err = 'เลือกอาจารย์ที่จะรับรายวิชาแทนก่อน'; return scheduleRender(); }
+      mutCourses(list => list.forEach(co => { if (co.teacher === id) co.teacher = nt.id; }));
+      mutTerm(tt => logHist(tt, 'ย้าย ' + own.map(co => co.code).join(', ') + ' จาก ' + t.name + ' ไปให้ ' + nt.name));
+    }
+    mut('app/teachers', d => { const x = d.list.find(y => y.id === id); if (x) Object.assign(x, { deleted: true, deletedAt: Date.now() }); });
+    addNotif('mek', 'Admin ลบ ' + t.name + ' ออกจากรายชื่ออาจารย์' + (own.length ? ' · ย้าย ' + own.length + ' วิชาไปให้ ' + activeTeachers().find(x => x.id === to).name : ''), 'mek-conditions');
+    if (S.ui.form && S.ui.form.kind === 'teacher' && S.ui.form.id === id) S.ui.form = null;
+    closeModal();
+    let msg = 'ลบ ' + t.name + ' แล้ว';
+    if (own.length) { const A = L.analyze(ctx(), D.entries); msg += ' · ย้าย ' + own.length + ' วิชา' + (A.stats.conflicts ? ' · พบจุดชน ' + A.stats.conflicts + ' จุด' : ''); toast(msg, A.stats.conflicts ? 'bad' : ''); }
+    else toast(msg);
+  },
   toggleOff(el) { const F = S.ui.form; const k = el.dataset.k; F.off = F.off.includes(k) ? F.off.filter(x => x !== k) : F.off.concat(k); scheduleRender(); },
   addCond() { S.ui.form.conds.push(''); scheduleRender(); setTimeout(() => { const els = $$('[data-f^="form.conds."]'); if (els.length) els[els.length - 1].focus(); }, 30); },
   delCond(el) { S.ui.form.conds.splice(+el.dataset.i, 1); scheduleRender(); },
@@ -1872,7 +1929,7 @@ const ACT = {
     const F = S.ui.form;
     mut('app/teachers', d => { const t = d.list.find(x => x.id === F.id); Object.assign(t, { name: F.name.trim() || t.name, off: F.off, conds: F.conds.map(s => s.trim()).filter(Boolean), email: F.email.trim(), title: F.title.trim(), saved: true }); });
     notifyAfterSent('เงื่อนไขของ ' + F.name);
-    const next = D.teachers.find(t => !t.saved && t.id !== F.id);
+    const next = activeTeachers().find(t => !t.saved && t.id !== F.id);
     S.ui.modal = { type: 'saved', f: {}, text: next ? 'ถัดไป: ' + next.name + ' ยังไม่บันทึกข้อมูล' : '' };
     if (next) selectTeacherForm(next.id);
     scheduleRender();
