@@ -512,6 +512,7 @@ const IC = {
   upload: '<svg width="46" height="52" viewBox="0 0 46 52" fill="none" stroke="#1D3640" stroke-width="1.6"><path d="M23 2v34M8 22l15 15 15-15M3 50h40"/></svg>',
   lock: '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M17 9V7a5 5 0 0 0-10 0v2H5v13h14V9zm-8 0V7a3 3 0 0 1 6 0v2z"/></svg>',
   undo: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  trash: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
   plus: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
   search: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0E4A62" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4" stroke-linecap="round"/></svg>',
   eye: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -992,7 +993,7 @@ function conditionsView() {
   } else if (tab === 'rooms') {
     body = `<table class="tbl lined"><thead><tr><th>ห้อง</th><th>ประเภท</th><th>ความจุ</th><th>อุปกรณ์</th><th>สถานะ</th></tr></thead><tbody>${rooms.map(r => `<tr><td>${r.id}</td><td>${L.ROOM_TYPE_LABEL[r.type]}</td><td>${r.cap}</td><td>${esc(roomEquipText(r))}</td><td>${roomStatusText(r)}</td></tr>`).join('')}</tbody></table><p class="small muted">ข้อมูลห้องเรียนดูแลและแก้ไขโดยพี่เมก (เจ้าหน้าที่ดูแลห้องเรียน)</p>`;
   } else {
-    body = `<table class="tbl lined"><thead><tr><th>อาจารย์</th><th>สอนภาคนี้</th><th>ช่วงที่สอนไม่ได้</th><th>เงื่อนไข</th><th></th></tr></thead><tbody>${teachers.map(t => { const own = courses.filter(c => c.teacher === t.id); return `<tr><td>${esc(t.name)}${t.title ? ' · ' + esc(t.title) : ''}${t.saved ? '' : ' <span class="badge red">ยังไม่บันทึก</span>'}</td><td class="small">${own.length ? esc(own.map(c => c.code).join(', ')) : '<span class="muted">-</span>'}</td><td>${offText(t)}</td><td>${esc((t.conds || []).join(' · ') || '-')}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" style="color:var(--red);border-color:var(--red)" data-act="modal" data-m="delTeacher" data-id="${t.id}" aria-label="ลบ ${esc(t.name)}">${IC.x} ลบ</button></td></tr>`; }).join('')}</tbody></table><p class="small muted">พี่เมกเป็นผู้สอบถามอาจารย์และบันทึกเงื่อนไขการสอน · การลบอาจารย์ทำได้เฉพาะ Admin</p>`;
+    body = `<table class="tbl lined"><thead><tr><th>อาจารย์</th><th>สอนภาคนี้</th><th>ช่วงที่สอนไม่ได้</th><th>เงื่อนไข</th><th></th></tr></thead><tbody>${teachers.map(t => { const own = courses.filter(c => c.teacher === t.id); return `<tr><td>${esc(t.name)}${t.title ? ' · ' + esc(t.title) : ''}${t.saved ? '' : ' <span class="badge red">ยังไม่บันทึก</span>'}</td><td class="small">${own.length ? esc(own.map(c => c.code).join(', ')) : '<span class="muted">-</span>'}</td><td>${offText(t)}</td><td>${esc((t.conds || []).join(' · ') || '-')}</td><td style="text-align:right;white-space:nowrap"><button class="btn ghost sm" style="color:var(--red);border-color:var(--red)" data-act="modal" data-m="delTeacher" data-id="${t.id}" aria-label="ลบ ${esc(t.name)}">${IC.x} ลบ</button></td></tr>`; }).join('')}</tbody></table><button class="link small" style="margin-top:8px" data-act="modal" data-m="newTeacher">+ เพิ่มอาจารย์</button><p class="small muted">พี่เมกเป็นผู้สอบถามอาจารย์และบันทึกเงื่อนไขการสอน · Admin และพี่เมกลบอาจารย์ได้ · ตารางที่เผยแพร่แล้วยังแสดงชื่อเดิม</p>`;
   }
   const g = D.globals;
   return `<main class="page">
@@ -1217,17 +1218,18 @@ function courseCondForm(F) {
 }
 function mekTeachers() {
   const ts = activeTeachers(); const q = (S.ui.mekSearch || '').toLowerCase();
-  if (!S.ui.form || S.ui.form.kind !== 'teacher' || !ts.some(x => x.id === S.ui.form.id)) { S.ui.form = null; const t = ts.find(x => !x.saved) || ts[0]; if (t) selectTeacherForm(t.id); }
+  if (!S.ui.form || S.ui.form.kind !== 'teacher' || (!S.ui.form.isNew && !ts.some(x => x.id === S.ui.form.id))) { S.ui.form = null; const t = ts.find(x => !x.saved) || ts[0]; if (t) selectTeacherForm(t.id); }
   const F = S.ui.form && S.ui.form.kind === 'teacher' ? S.ui.form : null;
-  const t = F && ts.find(x => x.id === F.id);
+  // a new teacher is only a form until it is saved, so cancelled adds leave nothing behind in the list
+  const t = F && (F.isNew ? { id: null, name: F.name.trim() || 'อาจารย์ท่านใหม่' } : ts.find(x => x.id === F.id));
   const meet = D.globals;
   return `<div style="display:grid;grid-template-columns:347px minmax(0,1fr);gap:18px;align-items:start">
     <div class="panel" style="padding:24px 18px"><h3 style="font-size:21px;margin-bottom:6px">อาจารย์ภายในภาควิชา</h3>
       <div class="srch"><input placeholder="search" data-fid="mekSearch" data-act-input="mekSearch" value="${esc(S.ui.mekSearch || '')}">${IC.search}</div>
       ${ts.filter(x => !q || x.name.toLowerCase().includes(q)).map(x => `<button class="list-i ${F && F.id === x.id ? 'on' : ''}" data-act="pickTeacher" data-id="${x.id}"><span>${esc(x.name)}</span><span class="st ${x.saved ? '' : 'no'}">${x.saved ? 'บันทึกข้อมูล' : 'ยังไม่บันทึกข้อมูล'}</span></button>`).join('')}
-      <button class="link small" style="margin:10px" data-act="addTeacher">+ เพิ่มอาจารย์</button></div>
+      ${F && F.isNew ? `<div class="list-i on" aria-current="true"><span>${esc(t.name)}</span><span class="st no">กำลังเพิ่ม</span></div>` : `<button class="link small" style="margin:10px" data-act="addTeacher">+ เพิ่มอาจารย์</button>`}</div>
     ${F && t ? `<div class="panel" style="padding:30px 38px">
-      <h3 style="font-size:24px">เงื่อนไขการสอน ${esc(t.name)}</h3>
+      <h3 style="font-size:24px">${F.isNew ? 'เพิ่มอาจารย์ใหม่' : 'เงื่อนไขการสอน ' + esc(t.name)}</h3>${F.isNew ? '<p class="small muted" style="margin:4px 0 0">ใส่ชื่ออาจารย์และเงื่อนไข แล้วกด "บันทึกข้อมูล" รายชื่อจะเพิ่มเข้าระบบเมื่อบันทึกแล้วเท่านั้น</p>' : ''}
       <div class="lbl" style="margin-top:14px;font-size:17px">ช่วงเวลาที่สะดวกสอน (คลิกที่ช่องเพื่อเปลี่ยนสถานะ)</div>
       <div class="row" style="gap:6px;margin-bottom:6px"><span class="badge" style="border:1px solid var(--teal);color:var(--teal-d);font-weight:500">สะดวก</span><span class="badge" style="border:1px solid var(--red);color:var(--red);font-weight:500">ไม่สะดวก</span><span class="badge" style="border:1px dashed #B9C7CC;color:var(--muted);font-weight:500">เงื่อนไขส่วนกลาง</span></div>
       <div class="avail"><span></span>${L.DAYS_EN.map(d => `<span class="hd">${d}</span>`).join('')}
@@ -1235,8 +1237,13 @@ function mekTeachers() {
       </div>
       <div class="row" style="justify-content:space-between;margin-top:30px"><span class="lbl" style="font-size:17px;margin:0">เงื่อนไขในการสอน</span><button class="btn ghost sm" style="border-radius:4px" data-act="addCond">${IC.plus} เพิ่มเงื่อนไข</button></div>
       ${F.conds.map((cd, i) => `<div class="condrow"><input class="inp" style="border:0;padding:0;min-height:30px;font-size:17px;background:none" data-f="form.conds.${i}" value="${esc(cd)}" placeholder="พิมพ์เงื่อนไข เช่น ติดประชุมทุกวันอังคารบ่าย"><button class="x" aria-label="ลบ" data-act="delCond" data-i="${i}" style="color:var(--muted)">${IC.x}</button></div>`).join('') || '<p class="small muted">ยังไม่มีเงื่อนไขเพิ่มเติม</p>'}
-      <div class="grid g3" style="margin-top:16px;gap:20px"><div class="fld"><label>ชื่ออาจารย์</label><input class="inp" data-f="form.name" value="${esc(F.name)}"></div><div class="fld"><label>อีเมล (ใช้ส่งตารางสอน)</label><input class="inp" data-f="form.email" value="${esc(F.email)}"></div><div class="fld"><label>ตำแหน่ง</label><input class="inp" data-f="form.title" value="${esc(F.title)}" placeholder="เช่น หัวหน้าภาค"></div></div>
-      <div class="row" style="justify-content:flex-end;margin-top:20px"><button class="btn lg" style="border-radius:22px" data-act="saveTeacher">บันทึกข้อมูล</button></div>
+      <div class="grid g3" style="margin-top:16px;gap:20px"><div class="fld"><label>ชื่ออาจารย์${F.isNew ? ' <span class="bad-c">*</span>' : ''}</label><input class="inp" data-f="form.name" value="${esc(F.name)}" placeholder="เช่น อ.ดร.สมชาย ใจดี"></div><div class="fld"><label>อีเมล (ใช้ส่งตารางสอน)</label><input class="inp" data-f="form.email" value="${esc(F.email)}"></div><div class="fld"><label>ตำแหน่ง</label><input class="inp" data-f="form.title" value="${esc(F.title)}" placeholder="เช่น หัวหน้าภาค"></div></div>
+      ${F.err ? `<p class="err-msg" style="margin:14px 0 0">${esc(F.err)}</p>` : ''}
+      <div class="row" style="justify-content:space-between;margin-top:20px">
+        ${F.isNew
+          ? `<button class="btn ghost-t" style="border-radius:22px;min-width:120px" data-act="cancelNewTeacher">ยกเลิก</button>`
+          : `<button class="btn ghost" style="border-radius:22px;color:var(--red);border-color:var(--red)" data-act="modal" data-m="delTeacher" data-id="${t.id}">${IC.trash} ลบอาจารย์</button>`}
+        <button class="btn lg" style="border-radius:22px" data-act="saveTeacher">บันทึกข้อมูล</button></div>
     </div>` : '<div class="panel">เลือกอาจารย์</div>'}
   </div>`;
 }
@@ -1373,6 +1380,7 @@ function openModal(type, id, extra) {
   if (type === 'course') { const co = c.find(x => x.id === id); m.f = co ? clone(co) : { id: '', code: 'CMM ', name: '', year: 1, students: 40, teacher: (tch[0] || {}).id, elective: false, parts: [{ kind: 'บรรยาย', type: 'บรรยาย', hours: 3, equip: ['projector'], room: '' }], isNew: true }; }
   if (type === 'global') { const g = D.globals.find(x => x.id === id); m.f = g ? clone(g) : { id: '', title: '', kind: 'meeting', slots: [], years: [], note: '', isNew: true }; }
   if (type === 'room') { const r = D.rooms.find(x => x.id === id); m.f = r ? clone(r) : { id: '', type: 'บรรยาย', cap: 40, mac: 0, win: 0, broken: 0, projector: true, mic: false, status: 'ready', closedUntil: '', note: '', isNew: true }; m.f.hasMac = !!m.f.mac; m.f.hasWin = !!m.f.win; if (autoNote(m.f.note)) m.f.note = ''; }
+  if (type === 'newTeacher') m.f = { name: '', title: '', email: '' };
   if (type === 'newTerm') m.f = { sem: 1, year: 2570, start: '2027-06-08' };
   if (type === 'send') m.f = { msg: '' };
   if (type === 'emailPreview' || type === 'emailSend') { const ids = teachersWithSessions(); m.f = { tid: ids[0], sel: ids.filter(i => (tch.find(t => t.id === i) || {}).email) }; }
@@ -1451,6 +1459,12 @@ function modalView() {
     }
     case 'saved':
       size = 'sm'; h = `<div class="success"><div class="ic">${IC.checkL}</div><h2 class="nb" style="margin-bottom:6px">${esc(m.title || 'บันทึกข้อมูลแล้ว')}</h2>${m.text ? `<p class="muted">${esc(m.text)}</p>` : ''}<button class="btn teal" style="min-width:76px;margin-top:10px" data-act="${m.next ? 'goClose' : 'closeModal'}" ${m.next ? `data-p="${m.next}"` : ''}>${esc(m.btn || 'ปิด')}</button></div>`; break;
+    case 'newTeacher':
+      size = 'sm'; h = `<h2>เพิ่มอาจารย์</h2>
+        <div class="fld"><label>ชื่ออาจารย์</label><input class="inp sq" data-f="m.name" value="${esc(f.name)}" placeholder="เช่น อ.สมชาย ใจดี"></div>
+        <div class="grid g2" style="gap:12px;margin-top:10px"><div class="fld"><label>ตำแหน่ง (ถ้ามี)</label><input class="inp sq" data-f="m.title" value="${esc(f.title)}" placeholder="เช่น หัวหน้าภาค"></div>
+        <div class="fld"><label>อีเมล (ถ้ามี)</label><input class="inp sq" type="email" data-f="m.email" value="${esc(f.email)}" placeholder="ใช้ส่งตารางสอน"></div></div>
+        <p class="small muted" style="margin-top:10px">ช่วงเวลาที่สอนไม่ได้และเงื่อนไขการสอน พี่เมกเป็นผู้บันทึกในเมนู "เงื่อนไขการสอน" · ระบบจะแจ้งพี่เมกให้</p>${errP}${ft('teacherAddGo', 'เพิ่มอาจารย์')}`; break;
     case 'newTerm':
       size = 'sm'; h = `<h2>สร้างภาคเรียนใหม่</h2><div class="grid g2" style="gap:12px"><div class="fld"><label>ภาคเรียนที่</label><select class="inp sq" data-f="m.sem" data-num="1">${[1, 2, 3].map(x => `<option ${f.sem == x ? 'selected' : ''} value="${x}">${x}</option>`).join('')}</select></div><div class="fld"><label>ปีการศึกษา</label><input class="inp sq" type="number" data-f="m.year" value="${f.year}"></div></div>
         <div class="fld" style="margin-top:10px"><label>วันเปิดภาคเรียน</label><input class="inp sq" type="date" data-f="m.start" value="${f.start}"></div>${errP}${ft('newTermSave', 'สร้าง')}`; break;
@@ -1902,11 +1916,26 @@ const ACT = {
   roomDel() { const id = S.ui.modal.f.id; mut('app/rooms', d => { d.list = d.list.filter(r => r.id !== id); }); notifyAfterSent('(ลบห้อง ' + id + ')'); closeModal(); toast('ลบห้อง ' + id + ' แล้ว'); },
   // mek: teachers
   pickTeacher(el) { selectTeacherForm(el.dataset.id); scheduleRender(); },
-  addTeacher() { const id = 't' + uid(); mut('app/teachers', d => { d.list.push({ id, name: 'อ.ท่านใหม่', title: '', email: '', off: [], conds: [], saved: false }); }); selectTeacherForm(id); scheduleRender(); },
+  addTeacher() {
+    S.ui.form = { kind: 'teacher', isNew: true, id: null, name: '', off: [], conds: [], email: '', title: '', err: '' };
+    scheduleRender(); setTimeout(() => { const el = $('[data-f="form.name"]'); if (el) el.focus(); }, 40);
+  },
+  cancelNewTeacher() { S.ui.form = null; scheduleRender(); },
+  teacherAddGo() {
+    const m = S.ui.modal; const f = m.f; const name = (f.name || '').trim();
+    if (!name) { m.err = 'กรุณาใส่ชื่ออาจารย์'; return scheduleRender(); }
+    if (activeTeachers().some(t => normName(t.name) === normName(name))) { m.err = 'มี ' + name + ' อยู่ในรายชื่อแล้ว'; return scheduleRender(); }
+    const email = (f.email || '').trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { m.err = 'รูปแบบอีเมลไม่ถูกต้อง'; return scheduleRender(); }
+    mut('app/teachers', d => { d.list.push({ id: 't' + uid(), name, title: (f.title || '').trim(), email, off: [], conds: [], saved: false }); });
+    addNotif('mek', 'Admin เพิ่ม ' + name + ' · รอพี่เมกบันทึกเงื่อนไขการสอน', 'mek-conditions');
+    closeModal(); toast('เพิ่ม ' + name + ' แล้ว · แจ้งพี่เมกให้บันทึกเงื่อนไขการสอน');
+  },
   teacherDelGo() {
     const m = S.ui.modal; const id = m.f.id; const to = m.f.to;
     const t = D.teachers.find(x => x.id === id); if (!t) return closeModal();
     const own = D.courses.filter(co => co.teacher === id);
+    const moved = own.map(co => co.id);
     if (own.length) {
       if (!EDITABLE.includes(status())) return closeModal();
       const nt = activeTeachers().find(x => x.id === to && x.id !== id);
@@ -1915,18 +1944,44 @@ const ACT = {
       mutTerm(tt => logHist(tt, 'ย้าย ' + own.map(co => co.code).join(', ') + ' จาก ' + t.name + ' ไปให้ ' + nt.name));
     }
     mut('app/teachers', d => { const x = d.list.find(y => y.id === id); if (x) Object.assign(x, { deleted: true, deletedAt: Date.now() }); });
-    addNotif('mek', 'Admin ลบ ' + t.name + ' ออกจากรายชื่ออาจารย์' + (own.length ? ' · ย้าย ' + own.length + ' วิชาไปให้ ' + activeTeachers().find(x => x.id === to).name : ''), 'mek-conditions');
+    const byMek = S.session.role === 'mek';
+    addNotif(byMek ? 'admin' : 'mek', (byMek ? 'พี่เมก' : 'Admin') + 'ลบ ' + t.name + ' ออกจากรายชื่ออาจารย์' + (own.length ? ' · ย้าย ' + own.length + ' วิชาไปให้ ' + activeTeachers().find(x => x.id === to).name : ''), byMek ? 'conditions' : 'mek-conditions');
+    S.ui.lastDel = { id, name: t.name, moved, term: S.termId };
     if (S.ui.form && S.ui.form.kind === 'teacher' && S.ui.form.id === id) S.ui.form = null;
     closeModal();
     let msg = 'ลบ ' + t.name + ' แล้ว';
-    if (own.length) { const A = L.analyze(ctx(), D.entries); msg += ' · ย้าย ' + own.length + ' วิชา' + (A.stats.conflicts ? ' · พบจุดชน ' + A.stats.conflicts + ' จุด' : ''); toast(msg, A.stats.conflicts ? 'bad' : ''); }
-    else toast(msg);
+    const undo = { act: 'undoDelTeacher', label: 'ย้อนกลับ' };
+    if (own.length) { const A = L.analyze(ctx(), D.entries); msg += ' · ย้าย ' + own.length + ' วิชา' + (A.stats.conflicts ? ' · พบจุดชน ' + A.stats.conflicts + ' จุด' : ''); toast(msg, A.stats.conflicts ? 'bad' : '', undo); }
+    else toast(msg, '', undo);
+  },
+  undoDelTeacher() {
+    const u = S.ui.lastDel; if (!u) return; S.ui.lastDel = null;
+    S.ui.toasts = S.ui.toasts.filter(x => !(x.action && x.action.act === 'undoDelTeacher'));
+    mut('app/teachers', d => { const x = d.list.find(y => y.id === u.id); if (x) { delete x.deleted; delete x.deletedAt; } });
+    let back = 0;
+    if (u.moved.length && u.term === S.termId && EDITABLE.includes(status())) {
+      mutCourses(list => list.forEach(co => { if (u.moved.includes(co.id)) { co.teacher = u.id; back++; } }));
+      mutTerm(tt => logHist(tt, 'ย้อนกลับการลบ ' + u.name));
+    }
+    if (S.session.role === 'mek') selectTeacherForm(u.id);
+    toast('นำ ' + u.name + ' กลับมาแล้ว' + (back ? ' · คืน ' + back + ' วิชา' : (u.moved.length ? ' · รายวิชายังอยู่กับอาจารย์ที่รับแทน' : '')));
   },
   toggleOff(el) { const F = S.ui.form; const k = el.dataset.k; F.off = F.off.includes(k) ? F.off.filter(x => x !== k) : F.off.concat(k); scheduleRender(); },
   addCond() { S.ui.form.conds.push(''); scheduleRender(); setTimeout(() => { const els = $$('[data-f^="form.conds."]'); if (els.length) els[els.length - 1].focus(); }, 30); },
   delCond(el) { S.ui.form.conds.splice(+el.dataset.i, 1); scheduleRender(); },
   saveTeacher() {
     const F = S.ui.form;
+    if (F.isNew) {
+      const name = F.name.trim();
+      if (!name) { F.err = 'กรุณาใส่ชื่ออาจารย์'; scheduleRender(); const el = $('[data-f="form.name"]'); if (el) el.focus(); return; }
+      if (activeTeachers().some(x => x.name.trim() === name)) { F.err = 'มีอาจารย์ชื่อ "' + name + '" อยู่แล้ว'; return scheduleRender(); }
+      const id = 't' + uid();
+      mut('app/teachers', d => { d.list.push({ id, name, title: F.title.trim(), email: F.email.trim(), off: F.off, conds: F.conds.map(x => x.trim()).filter(Boolean), saved: true }); });
+      addNotif(S.session.role === 'mek' ? 'admin' : 'mek', (S.session.role === 'mek' ? 'พี่เมก' : 'Admin') + 'เพิ่ม ' + name + ' ในรายชื่ออาจารย์', S.session.role === 'mek' ? 'conditions' : 'mek-conditions');
+      S.ui.form = { kind: 'teacher', id, name, off: clone(F.off), conds: F.conds.map(x => x.trim()).filter(Boolean), email: F.email.trim(), title: F.title.trim() };
+      S.ui.modal = { type: 'saved', f: {}, title: 'เพิ่ม ' + name + ' แล้ว', text: '' };
+      return scheduleRender();
+    }
     mut('app/teachers', d => { const t = d.list.find(x => x.id === F.id); Object.assign(t, { name: F.name.trim() || t.name, off: F.off, conds: F.conds.map(s => s.trim()).filter(Boolean), email: F.email.trim(), title: F.title.trim(), saved: true }); });
     notifyAfterSent('เงื่อนไขของ ' + F.name);
     const next = activeTeachers().find(t => !t.saved && t.id !== F.id);
