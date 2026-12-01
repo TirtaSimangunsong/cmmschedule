@@ -1522,9 +1522,9 @@ function modalView() {
       const others = activeTeachers().filter(x => x.id !== f.id);
       const locked = own.length && !EDITABLE.includes(status());
       h = `<h2>ลบ ${esc(t.name)}?</h2>
-        <p>${esc(t.name)} จะถูกนำออกจากรายชื่ออาจารย์ทั้งของ Admin และพี่เมก ตารางที่เผยแพร่ไปแล้วยังแสดงชื่อเดิมตามปกติ</p>
+        <p>${esc(t.name)} จะถูกลบออกจากรายชื่ออาจารย์ของภาควิชา · ตารางที่เผยแพร่ไปแล้วยังแสดงชื่อเดิมตามปกติ</p>
         ${own.length ? (locked
-          ? `<div class="banner warn" style="margin:12px 0 0"><div class="grow"><b>ยังลบไม่ได้</b><span class="small">อาจารย์ท่านนี้สอน ${own.length} วิชาในภาค ${esc(termLabel())} (${esc(own.map(co => co.code).join(', '))}) และตารางภาคนี้${status() === 'published' ? 'เผยแพร่แล้ว' : 'อยู่ระหว่างตรวจ'} · กด "แก้ไขตารางอีกครั้ง" ในหน้าจัดตารางก่อน แล้วค่อยลบ</span></div></div>`
+          ? `<div class="banner warn" style="margin:12px 0 0"><div class="grow"><b>ยังลบไม่ได้</b><span class="small">อาจารย์ท่านนี้สอน ${own.length} วิชาในภาค ${esc(termLabel())} (${esc(own.map(co => co.code).join(', '))}) และตารางภาคนี้${status() === 'published' ? 'เผยแพร่แล้ว' : 'อยู่ระหว่างตรวจ'} จึงยังย้ายรายวิชาไม่ได้ · ${status() === 'sent' ? 'ส่งตารางกลับให้ Admin แก้ไข หรือรอ' : 'ให้'} Admin เปิดแก้ไขตารางก่อน แล้วค่อยลบ</span></div></div>`
           : `<div class="banner warn" style="margin:12px 0 0"><div class="grow"><b>สอน ${own.length} วิชาในภาค ${esc(termLabel())}</b><span class="small">${esc(own.map(co => co.code + ' ' + co.name).join(' · '))}</span></div></div>
             ${others.length ? `<div class="fld" style="margin-top:14px"><label>ย้ายรายวิชาเหล่านี้ไปให้</label><select class="inp sq" data-f="m.to">${(f.cand || []).map((cd, i) => { const x = others.find(y => y.id === cd.id); return x ? `<option value="${x.id}" ${f.to === x.id ? 'selected' : ''}>${esc(x.name)} · ${cd.n ? 'ตารางจะชน ' + cd.n + ' จุด' : 'ไม่ชน'}${i === 0 ? ' (แนะนำ)' : ''}</option>` : ''; }).join('')}</select></div>
             <p class="small muted">ระบบจะตรวจตารางใหม่ทันที ถ้าอาจารย์ท่านใหม่สอนชนเวลา จะแสดงใน "รายงานปัญหาที่พบ"</p>` : '<p class="bad-c">ไม่มีอาจารย์ท่านอื่นให้ย้ายรายวิชาไป · เพิ่มอาจารย์ก่อน</p>'}`) : ''}
